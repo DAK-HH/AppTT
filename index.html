@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lưu ảnh theo địa điểm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📍%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#222;--mu:#777;--ac:#c2410c;--bd:#e3e0d8}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1b19;--card:#262522;--tx:#eee;--mu:#999;--ac:#fb923c;--bd:#3a3834}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx);height:100vh;display:flex}
+aside{width:260px;border-right:1px solid var(--bd);padding:14px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+main{flex:1;padding:18px;overflow:auto}
+h1{font-size:17px;margin:0}
+input,button{font:inherit}
+input{width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+button{padding:8px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+button:hover{opacity:.85}
+.loc{padding:9px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:6px}
+.loc.on{background:var(--ac);color:#fff}
+.loc small{opacity:.75}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#drop{border:2px dashed var(--bd);border-radius:12px;padding:30px;text-align:center;color:var(--mu);margin-bottom:14px;background:var(--card)}
+#drop.over{border-color:var(--ac);color:var(--ac)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.it{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden;font-size:12px}
+.it img{width:100%;height:130px;object-fit:contain;background:#0001;display:block}
+.it div{padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it button{padding:2px 7px;font-size:12px}
+#st{color:var(--mu);font-size:13px}
+.map{border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--card);margin-bottom:6px}
+.pinwrap{background:none;border:0}
+.pin{font-size:26px;line-height:1;position:relative}
+.pin b{position:absolute;top:-6px;right:-10px;background:var(--ac);color:#fff;font:600 11px system-ui;border-radius:9px;padding:1px 5px}
+.hint{color:var(--mu);font-size:12px;margin-bottom:14px}
+#minimap{height:420px}
+#minimap.tall{height:75vh}
+@media(max-width:700px){body{flex-direction:column;height:auto}aside{width:100%;border:0}}
+
+.it .bt{overflow:visible;display:flex;gap:4px;flex:none}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;flex-direction:column}
+#lb .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;color:#fff}
+#lb .bar span{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lb button{background:#ffffff22;color:#fff;border-color:#ffffff40}
+#lbw{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center}
+#lbi{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+#lbw.z{display:block}
+#lbw.z #lbi{max-width:none;max-height:none;cursor:zoom-out}
+#lb .nv{position:fixed;top:50%;transform:translateY(-50%);font-size:28px;padding:8px 14px;z-index:2}
+#lb .nv.l{left:10px}#lb .nv.r{right:10px}
+#toastP{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15803d;color:#fff;padding:8px 18px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw;text-align:center}
+#toastP.on{opacity:1}
+#pa{display:none}
+.loc.dh{color:var(--mu);font-size:13px;margin-top:8px;border-top:1px solid var(--bd);border-radius:0 0 8px 8px}
+#doneBar{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#xbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;background:var(--card);border:1px solid var(--ac);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px #0003;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw}
+@page{margin:12mm}
+@media print{
+ body>*:not(#pa){display:none!important}
+ body{display:block!important;height:auto!important;background:#fff!important;color:#000!important}
+ #pa{display:block!important;color:#000;font-family:system-ui,"Segoe UI",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #pa h1{font-size:20px;margin:0 0 4px}
+ #pa .info{font-size:13px;margin:0 0 3px}
+ #pa .pg{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:8px}
+ #pa figure{margin:0;break-inside:avoid}
+ #pa img{width:100%;max-height:105mm;object-fit:contain;background:#f3f3f3}
+ #pa figcaption{font-size:11px;color:#555}
+ #pa .psec{margin-bottom:10mm}
+ #pa .psec+.psec{break-before:page}
+}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Địa điểm</h1>
+  <div style="display:flex;gap:6px"><button id="vp" class="p" style="flex:1">📷 Xem ảnh</button><button id="vm" style="flex:1">🗺 Bản đồ chung</button></div>
+  <div style="display:flex;gap:6px"><input id="nl" placeholder="Tỉnh / địa điểm mới (vd: Hưng Yên)"><button class="p" id="add">+</button></div>
+  <div id="locs"></div>
+  <hr style="width:100%;border:0;border-top:1px solid var(--bd)">
+  <button id="pick">📁 Chọn thư mục lưu trên máy</button>
+  <div id="st">Chưa chọn thư mục — ảnh sẽ tải về thư mục Downloads.</div>
+  <button id="all">Lưu tất cả địa điểm</button>
+  <button id="pdfall">📄 Xuất PDF mục chưa xuất</button>
+  <button id="expk">👤 Xuất sang Hồ sơ khách hàng</button>
+</aside>
+<main>
+  <div id="empty"></div>
+  <div id="ovw" hidden>
+    <div class="row"><h1 style="flex:1">Bản đồ các địa điểm</h1><button id="geoall">Tìm vị trí cho tất cả</button></div>
+    <div id="bigmap" class="map" style="height:65vh"></div>
+    <div id="nopos" class="hint"></div>
+  </div>
+  <div id="work" hidden>
+    <div class="row"><h1 id="tt" style="flex:1"></h1>
+      <button id="sub" class="p">+ Địa chỉ cụ thể</button>
+      <button id="save">Lưu địa điểm này</button>
+      <button id="pdf">📄 Xuất PDF</button>
+      <button id="ren">Đổi tên</button>
+      <button id="del">Xóa địa điểm</button></div>
+    <div id="doneBar" class="hint" hidden></div>
+    <div class="row" id="info"><input id="ph" type="tel" placeholder="Số điện thoại" style="max-width:220px"><input id="nt" placeholder="Ghi chú (tên khách, nhu cầu...)" style="flex:1;min-width:200px"></div>
+    <div id="mapbox">
+      <div class="row" style="margin-bottom:8px"><input id="mq" placeholder="Địa chỉ để tìm trên bản đồ (bỏ trống = dùng tên địa điểm)" style="flex:1;min-width:220px"><button id="find">🔍 Tìm vị trí</button><button id="gm">Chỉ đường (Google Maps)</button><button id="tg">⤢ Phóng to</button></div>
+      <div id="minimap" class="map"></div>
+      <div id="mhint" class="hint"></div>
+    </div>
+    <div id="drop">Dán ảnh (Ctrl+V), kéo thả ảnh vào đây, hoặc <button id="file">chọn ảnh</button></div>
+    <div id="grid"></div>
+  </div>
+</main>
+<div id="pa"></div>
+<div id="lb" hidden><div class="bar"><span id="lbn"></span><button id="lbc">📋 Sao chép ảnh</button><button id="lbd">⬇ Tải về</button><button id="lbx">✕ Đóng</button></div><div id="lbw"><img id="lbi" alt=""></div><button class="nv l" id="lbl">‹</button><button class="nv r" id="lbr">›</button></div>
+<div id="toastP"></div>
+<div id="xbar" hidden><span id="xtx"></span><button id="xok" class="p">✔ Chuyển vào “Đã xuất PDF”</button><button id="xno">Để lại</button></div>
+<input type="file" id="fi" accept="image/*" multiple hidden>
+<script>
+const $=id=>document.getElementById(id);
+let db,locs=[],imgs=[],cur='none',dir=null,view='photos',showDone=false;
+const LF=window.L;
+const hasLL=X=>typeof X.lat==='number'&&typeof X.lng==='number';
+const NONE={id:'none',name:'Chưa có địa điểm'};
+const findL=id=>id==='none'?NONE:locs.find(l=>l.id===id);
+const PA=L=>L.parent&&findL(L.parent);
+const fname=L=>PA(L)?safe(PA(L).name)+'_'+safe(L.name):safe(L.name);
+const parts=L=>PA(L)?[safe(PA(L).name),safe(L.name)]:[safe(L.name)];
+const lbl=L=>L.parent?'└ '+L.name:L.name;
+const full=L=>PA(L)?PA(L).name+' › '+L.name:L.name;
+const order=()=>{const r=[NONE];locs.filter(l=>!l.parent).sort((a,b)=>a.t-b.t).forEach(t=>{r.push(t);locs.filter(c=>c.parent===t.id).sort((a,b)=>a.t-b.t).forEach(c=>r.push(c))});return r};
+function mkName(L,ext,skip){let n=count(L.id)+1,name;do{name=fname(L)+'_'+String(n++).padStart(3,'0')+'.'+ext}while(imgs.some(i=>i.loc===L.id&&i.name===name&&i!==skip));return name}
+const safe=s=>s.replace(/[\\/:*?"<>|]/g,'_').trim()||'khong-ten';
+function open(){return new Promise((ok,no)=>{const r=indexedDB.open('luu-anh',1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore('locs',{keyPath:'id'});r.result.createObjectStore('imgs',{keyPath:'id'})};
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+const tx=(s,m,f)=>new Promise((ok,no)=>{const t=db.transaction(s,m);const q=f(t.objectStore(s));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+async function load(){
+ try{db=await open();locs=await tx('locs','readonly',s=>s.getAll());imgs=await tx('imgs','readonly',s=>s.getAll())}catch(e){locs=[];imgs=[]}
+ locs.sort((a,b)=>a.t-b.t);cur='none';draw();
+}
+const count=id=>imgs.filter(i=>i.loc===id).length;
+const thumbs=new Map();
+function thumbURL(i){
+ if(thumbs.has(i.id))return thumbs.get(i.id);
+ const p=(async()=>{
+  try{
+   const bm=await createImageBitmap(i.blob);const r=Math.min(1,320/bm.width);
+   const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bm.width*r));c.height=Math.max(1,Math.round(bm.height*r));
+   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);if(bm.close)bm.close();
+   return c.toDataURL('image/webp',0.85);
+  }catch(e){
+   return new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res('');fr.readAsDataURL(i.blob)});
+  }
+ })();
+ thumbs.set(i.id,p);return p;
+}
+function dropThumb(id){thumbs.delete(id)}
+function showErr(m){let b=$('err');if(!b){b=document.createElement('div');b.id='err';b.style.cssText='position:fixed;bottom:10px;right:10px;max-width:360px;background:#b91c1c;color:#fff;padding:10px 12px;border-radius:8px;font-size:13px;z-index:9999;cursor:pointer';b.onclick=()=>b.remove();document.body.appendChild(b)}b.textContent='Có lỗi: '+m+' (bấm để tắt)'}
+window.addEventListener('error',e=>showErr(e.message));
+window.addEventListener('unhandledrejection',e=>showErr((e.reason&&e.reason.message)||String(e.reason)));
+function draw(){
+ $('locs').innerHTML='';
+ order().filter(l=>!l.done).forEach(l=>{const d=document.createElement('div');d.className='loc'+(l.id===cur?' on':'');
+  const tot=count(l.id)+locs.filter(c=>c.parent===l.id).reduce((a,c)=>a+count(c.id),0);
+  d.innerHTML='<span></span><small>'+tot+'</small>';d.firstChild.textContent=lbl(l)+(l.phone?' · '+l.phone:'');if(l.parent)d.style.paddingLeft='24px';
+  d.onclick=()=>{cur=l.id;view='photos';draw()};$('locs').appendChild(d)});
+ const dn=locs.filter(l=>l.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+ if(dn.length){
+  const h=document.createElement('div');h.className='loc dh';h.innerHTML='<span></span><small></small>';
+  h.firstChild.textContent=(showDone?'▾ ':'▸ ')+'📁 Đã xuất PDF';h.lastChild.textContent=dn.length;
+  h.onclick=()=>{showDone=!showDone;draw()};$('locs').appendChild(h);
+  if(showDone)dn.forEach(l=>{const d=document.createElement('div');d.className='loc'+(l.id===cur?' on':'');d.style.paddingLeft='20px';
+   d.innerHTML='<span></span><small>'+count(l.id)+'</small>';d.firstChild.textContent=full(l);
+   d.onclick=()=>{cur=l.id;view='photos';draw()};$('locs').appendChild(d)});
+ }
+ $('vp').className=view==='photos'?'p':'';$('vm').className=view==='map'?'p':'';
+ $('ovw').hidden=view!=='map';
+ if(view==='map'){$('work').hidden=true;$('empty').hidden=true;showBig();return}
+ const L=findL(cur);
+ $('empty').hidden=!!L;$('work').hidden=!L;
+ if(!L)return;
+ $('tt').textContent=full(L);$('sub').hidden=cur==='none'||!!L.parent;
+ $('info').hidden=cur==='none';$('ph').value=L.phone||'';$('nt').value=L.note||'';
+ $('ren').hidden=$('del').hidden=cur==='none';
+ $('mapbox').hidden=cur==='none';
+ {const db=$('doneBar');db.hidden=!(cur!=='none'&&L.done);
+  if(!db.hidden){db.innerHTML='';const sp=document.createElement('span');
+   sp.textContent='📁 Đã xuất PDF'+(L.doneAt?' ngày '+new Date(L.doneAt).toLocaleDateString('vi-VN'):'')+'. Mục này không bị xuất lại khi bấm “Xuất PDF mục chưa xuất”.';
+   const bt=document.createElement('button');bt.textContent='↩ Đưa ra khỏi thư mục';bt.onclick=async()=>{await setDone(L,false);toast('Đã đưa ra khỏi “Đã xuất PDF”.');draw()};
+   db.append(sp,bt)}}
+ if(cur!=='none'){$('mq').value=L.addr||'';$('mhint').textContent=hasLL(L)?'Kéo ghim hoặc bấm lên bản đồ để chỉnh vị trí.':'Chưa có ghim: bấm "Tìm vị trí" hoặc bấm trực tiếp lên bản đồ.';showMini(L)}
+ const g=$('grid');g.innerHTML='';
+ const LST=imgs.filter(i=>i.loc===cur).sort((a,b)=>a.t-b.t);
+ LST.forEach((i,ix)=>{
+  const d=document.createElement('div');d.className='it';
+  d.innerHTML='<img alt="" loading="lazy" title="Bấm để xem ảnh lớn" style="cursor:zoom-in"><div><span></span><span class="bt"><button class="cpi" title="Sao chép ảnh">📋</button><button class="rm" title="Xóa">✕</button></span></div><div><select style="width:100%;font-size:12px"></select></div>';
+  d.querySelector('span').textContent=i.name;
+  const im=d.querySelector('img');thumbURL(i).then(u=>{im.src=u});im.onclick=()=>openLB(LST,ix);d.querySelector('.cpi').onclick=e=>{e.stopPropagation();copyImg(i)};
+  const sel=d.querySelector('select');
+  order().forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=(l.id===i.loc?'📍 ':'➜ ')+lbl(l);if(l.id===i.loc)o.selected=true;sel.appendChild(o)});
+  sel.onchange=async()=>{const T=findL(sel.value);if(T.done)await setDone(T,false);i.loc=T.id;i.name=mkName(T,i.name.split('.').pop(),i);await tx('imgs','readwrite',s=>s.put(i));if(dir&&T.id!=='none')await saveOne(i,T).catch(()=>{});draw()};
+  d.querySelector('.rm').onclick=async()=>{if(!confirm('Xóa ảnh này?'))return;await tx('imgs','readwrite',s=>s.delete(i.id));dropThumb(i.id);imgs=imgs.filter(x=>x.id!==i.id);draw()};
+  g.appendChild(d)});
+}
+async function addLoc(){
+ const n=$('nl').value.trim();if(!n)return;
+ const l={id:uid(),name:n,t:Date.now()};
+ await tx('locs','readwrite',s=>s.put(l));locs.push(l);cur=l.id;$('nl').value='';draw();
+}
+$('add').onclick=addLoc;$('nl').onkeydown=e=>{if(e.key==='Enter')addLoc()};
+$('ren').onclick=async()=>{const L=findL(cur);const n=prompt('Tên mới:',L.name);if(!n||!n.trim())return;L.name=n.trim();await tx('locs','readwrite',s=>s.put(L));draw()};
+$('del').onclick=async()=>{const L=findL(cur);const kids=locs.filter(c=>c.parent===L.id);
+ if(!confirm('Xóa "'+L.name+(kids.length?'", các địa chỉ con':'')+' và toàn bộ ảnh trong đó?'))return;
+ const ids=[L.id,...kids.map(c=>c.id)];
+ for(const i of imgs.filter(i=>ids.includes(i.loc))){await tx('imgs','readwrite',s=>s.delete(i.id));dropThumb(i.id)}
+ for(const id of ids)await tx('locs','readwrite',s=>s.delete(id));
+ imgs=imgs.filter(i=>!ids.includes(i.loc));locs=locs.filter(l=>!ids.includes(l.id));cur='none';draw()};
+$('sub').onclick=async()=>{const P=findL(cur);const n=prompt('Địa chỉ cụ thể trong "'+P.name+'" (vd: Quỳnh Phụ):');if(!n||!n.trim())return;
+ const l={id:uid(),name:n.trim(),parent:P.id,t:Date.now()};await tx('locs','readwrite',s=>s.put(l));if(P.done)await setDone(P,false);locs.push(l);cur=l.id;draw()};
+
+async function addBlobs(blobs){
+ const L=findL(cur)||NONE;
+ for(const b of blobs){
+  if(!b.type.startsWith('image/'))continue;
+  const ext=(b.type.split('/')[1]||'png').replace('jpeg','jpg').replace('+xml','');
+  const name=mkName(L,ext);
+  const it={id:uid(),loc:L.id,name,blob:b,t:Date.now()};
+  await tx('imgs','readwrite',s=>s.put(it));imgs.push(it);
+  if(dir&&L.id!=='none')await saveOne(it,L).catch(()=>{});
+ }
+ if(L.done){await setDone(L,false);toast('Địa điểm này có ảnh mới nên được đưa ra khỏi “Đã xuất PDF”.')}
+ draw();
+}
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length){e.preventDefault();addBlobs(f)}});
+const dz=$('drop');
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over')}));
+document.addEventListener('drop',e=>addBlobs([...e.dataTransfer.files]));
+$('file').onclick=()=>$('fi').click();
+$('fi').onchange=e=>{addBlobs([...e.target.files]);e.target.value=''};
+
+async function saveOne(i,L){
+ if(dir){
+  let sub=dir;for(const q of parts(L))sub=await sub.getDirectoryHandle(q,{create:true});
+  const fh=await sub.getFileHandle(i.name,{create:true});
+  const w=await fh.createWritable();await w.write(i.blob);await w.close();
+ }else{
+  const a=document.createElement('a');a.href=URL.createObjectURL(i.blob);a.download=i.name;
+  document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,250));
+ }
+}
+async function saveInfo(X){
+ if(!X.phone&&!X.note&&!hasLL(X)&&!X.addr)return;
+ const b=new Blob(['Địa điểm: '+full(X)+'\nSố điện thoại: '+(X.phone||'')+'\nGhi chú: '+(X.note||'')+'\nĐịa chỉ: '+(X.addr||'')+'\nVị trí: '+(hasLL(X)?'https://www.google.com/maps?q='+X.lat+','+X.lng:'')+'\n'],{type:'text/plain'});
+ if(dir){let sub=dir;for(const q of parts(X))sub=await sub.getDirectoryHandle(q,{create:true});
+  const w=await (await sub.getFileHandle('thong-tin.txt',{create:true})).createWritable();await w.write(b);await w.close()}
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='thong-tin_'+fname(X)+'.txt';document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,250))}
+}
+['ph','nt'].forEach(id=>{
+ $(id).oninput=async()=>{const L=findL(cur);if(!L||L.id==='none')return;L.phone=$('ph').value.trim();L.note=$('nt').value.trim();await tx('locs','readwrite',s=>s.put(L))};
+ $(id).onchange=()=>{const L=findL(cur);if(dir&&L&&L.id!=='none')saveInfo(L).catch(()=>{});draw()};
+});
+async function saveLoc(L){let n=0;for(const X of [L,...locs.filter(c=>c.parent===L.id)]){await saveInfo(X);for(const i of imgs.filter(i=>i.loc===X.id)){await saveOne(i,X);n++}}return n}
+$('save').onclick=async()=>{const L=findL(cur);const n=await saveLoc(L);$('st').textContent='Đã lưu '+n+' ảnh của "'+L.name+'".'};
+$('all').onclick=async()=>{let n=0;for(const L of [NONE,...locs.filter(l=>!l.parent)])n+=await saveLoc(L);$('st').textContent='Đã lưu '+n+' ảnh.'};
+$('pick').onclick=async()=>{
+ if(!window.showDirectoryPicker){alert('Trình duyệt này không hỗ trợ chọn thư mục. Hãy dùng Chrome hoặc Edge — hoặc cứ bấm Lưu, ảnh sẽ tải về Downloads.');return}
+ try{dir=await showDirectoryPicker({mode:'readwrite'});$('st').textContent='Đang lưu vào thư mục: '+dir.name+' (mỗi địa điểm một thư mục con). Ảnh mới thêm sẽ tự lưu.'}catch(e){}
+};
+// ===== Bản đồ =====
+let mini=null,miniMark=null,big=null,bigLayer=null;
+const NOMAP='<div style="padding:20px;color:var(--mu)">Cần có mạng để hiện bản đồ.</div>';
+function pinIcon(n){return LF.divIcon({className:'pinwrap',html:'<div class="pin">📍'+(n?'<b>'+n+'</b>':'')+'</div>',iconSize:[30,30],iconAnchor:[15,28]})}
+const TILE_SRC=[
+ {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',o:{maxZoom:19,attribution:'© OpenStreetMap'}},
+ {u:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',o:{maxZoom:18,attribution:'© OpenStreetMap'}},
+ {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',o:{maxZoom:19,attribution:'Tiles © Esri'}}
+];
+function addTiles(map){
+ let idx=0,fail=0,layer=null;
+ const use=()=>{
+  if(layer)map.removeLayer(layer);
+  const t=TILE_SRC[idx];layer=LF.tileLayer(t.u,t.o).addTo(map);fail=0;
+  layer.on('tileerror',()=>{if(++fail===4&&idx<TILE_SRC.length-1){idx++;use()}});
+ };
+ use();
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const qFor=X=>(X.addr||X.name)+(PA(X)?', '+PA(X).name:'');
+async function geocode(q){
+ let e1=null,e2=null;
+ try{
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&accept-language=vi&q='+encodeURIComponent(q));
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();if(j[0])return{lat:+j[0].lat,lng:+j[0].lon};
+ }catch(e){e1=e}
+ try{
+  const r=await fetch('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q));
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();const f=j.features&&j.features[0];
+  if(f)return{lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};
+ }catch(e){e2=e}
+ if(e1&&e2)throw new Error('Nominatim: '+e1.message+' | Photon: '+e2.message);
+ return null;
+}
+async function geocodeSmart(q){
+ const raw=q.split(',').map(t=>t.replace(/[.\s]+$/,'').trim()).filter(Boolean);
+ const parts=raw.filter((t,i)=>i===0||t!==raw[i-1]);
+ for(let k=0;k<Math.min(3,parts.length);k++){
+  const qq=parts.slice(k).join(', ');
+  const r=await geocode(qq);
+  if(r){r.matched=qq;r.exact=k===0;return r}
+  await sleep(1100);
+ }
+ return null;
+}
+const ERRMSG=e=>'Không kết nối được dịch vụ bản đồ ('+((e&&e.message)||e)+'). Có thể mạng, VPN hoặc tiện ích chặn quảng cáo đang chặn openstreetmap.org.';
+async function setPos(X,lat,lng){X.lat=lat;X.lng=lng;await tx('locs','readwrite',s=>s.put(X));$('mhint').textContent='Đã lưu vị trí ✔ (kéo ghim hoặc bấm lên bản đồ để chỉnh).'}
+function showMini(X){
+ if(!LF){$('minimap').innerHTML=NOMAP;return}
+ if(!mini){
+  mini=LF.map('minimap').setView([16,106],5);addTiles(mini);
+  mini.on('click',async e=>{const Y=findL(cur);if(!Y||Y.id==='none'||view!=='photos')return;await setPos(Y,e.latlng.lat,e.latlng.lng);showMini(Y)});
+ }
+ setTimeout(()=>{
+  mini.invalidateSize();
+  if(miniMark){mini.removeLayer(miniMark);miniMark=null}
+  if(hasLL(X)){
+   miniMark=LF.marker([X.lat,X.lng],{draggable:true,icon:pinIcon(0)}).addTo(mini);
+   miniMark.on('dragend',async()=>{const q=miniMark.getLatLng();await setPos(X,q.lat,q.lng)});
+   mini.setView([X.lat,X.lng],X.parent?14:9);
+  }else{const P=PA(X);if(P&&hasLL(P))mini.setView([P.lat,P.lng],10);else mini.setView([16,106],mini.getSize().y>=620?6:5)}
+ },0);
+}
+function showBig(){
+ if(!LF){$('bigmap').innerHTML=NOMAP;return}
+ if(!big){big=LF.map('bigmap').setView([16,106],5);addTiles(big);bigLayer=LF.layerGroup().addTo(big)}
+ setTimeout(()=>{
+  big.invalidateSize();bigLayer.clearLayers();const pts=[];
+  locs.forEach(X=>{
+   if(!hasLL(X))return;
+   const n=count(X.id)+(X.parent?0:locs.filter(c=>c.parent===X.id).reduce((a,c)=>a+count(c.id),0));
+   const m=LF.marker([X.lat,X.lng],{icon:pinIcon(n)}).addTo(bigLayer);
+   m.bindTooltip(full(X)+(X.phone?' · '+X.phone:'')+' ('+n+' ảnh)');
+   m.on('click',()=>{cur=X.id;view='photos';draw()});
+   pts.push([X.lat,X.lng]);
+  });
+  if(pts.length)big.fitBounds(pts,{padding:[40,40],maxZoom:12});
+  const no=locs.filter(X=>!hasLL(X));
+  $('nopos').textContent=no.length?'Chưa có vị trí: '+no.map(full).join('; ')+'. Bấm "Tìm vị trí cho tất cả", hoặc vào từng địa điểm để đặt ghim.':(locs.length?'Tất cả địa điểm đã có vị trí. Bấm vào ghim để mở ảnh của địa điểm đó.':'Chưa có địa điểm nào.');
+ },0);
+}
+$('vp').onclick=()=>{view='photos';draw()};
+$('vm').onclick=()=>{view='map';draw()};
+$('mq').onchange=async()=>{const X=findL(cur);if(!X||X.id==='none')return;X.addr=$('mq').value.trim();await tx('locs','readwrite',s=>s.put(X))};
+$('find').onclick=async()=>{
+ const X=findL(cur);if(!X||X.id==='none')return;
+ X.addr=$('mq').value.trim();await tx('locs','readwrite',s=>s.put(X));
+ $('mhint').textContent='Đang tìm...';
+ try{
+  const p=await geocodeSmart(qFor(X));
+  if(!p){$('mhint').textContent='Không tìm thấy. Thử gõ địa chỉ rõ hơn, hoặc bấm trực tiếp lên bản đồ để đặt ghim.';return}
+  await setPos(X,p.lat,p.lng);showMini(X);
+  if(!p.exact)$('mhint').textContent='Chỉ tìm được vị trí gần đúng ('+p.matched+'). Hãy kéo ghim đến đúng chỗ.';
+ }catch(e){$('mhint').textContent=ERRMSG(e)}
+};
+$('tg').onclick=()=>{const m=$('minimap');m.classList.toggle('tall');$('tg').textContent=m.classList.contains('tall')?'⤡ Thu nhỏ':'⤢ Phóng to';const X=findL(cur);if(X&&X.id!=='none')showMini(X)};
+$('gm').onclick=()=>{
+ const X=findL(cur);if(!X||X.id==='none')return;
+ const u=hasLL(X)?'https://www.google.com/maps/dir/?api=1&destination='+X.lat+','+X.lng:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(qFor(X)+', Việt Nam');
+ window.open(u,'_blank');
+};
+$('geoall').onclick=async()=>{
+ const no=locs.filter(X=>!hasLL(X));
+ for(const X of no){
+  $('nopos').textContent='Đang tìm: '+full(X)+'...';
+  try{const p=await geocodeSmart(qFor(X));if(p)await setPos(X,p.lat,p.lng)}
+  catch(e){$('nopos').textContent=ERRMSG(e);return}
+  await sleep(1100);
+ }
+ showBig();
+};
+// ===== Xem ảnh lớn, sao chép ảnh, xuất PDF =====
+let tmr;
+function toast(m){const t=$('toastP');t.textContent=m;t.classList.add('on');clearTimeout(tmr);tmr=setTimeout(()=>t.classList.remove('on'),2200)}
+async function toPNG(b){
+ if(b.type==='image/png')return b;
+ const bm=await createImageBitmap(b);const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+ c.getContext('2d').drawImage(bm,0,0);if(bm.close)bm.close();
+ return await new Promise(r=>c.toBlob(r,'image/png'));
+}
+async function copyImg(i){
+ let png;
+ try{png=await toPNG(i.blob)}catch(e){toast('Không đọc được ảnh này.');return}
+ const tries=[
+  async()=>{await navigator.clipboard.write([new ClipboardItem({'image/png':png})])},
+  async()=>{const P=window.parent;await P.navigator.clipboard.write([new P.ClipboardItem({'image/png':png})])},
+  async()=>{
+   const u=URL.createObjectURL(png);
+   try{
+    const d=document.createElement('div');d.contentEditable='true';d.style.cssText='position:fixed;left:-9999px;top:0';
+    const im=new Image();im.src=u;await im.decode();d.appendChild(im);document.body.appendChild(d);
+    const r=document.createRange();r.selectNode(im);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+    const ok=document.execCommand('copy');d.remove();sel.removeAllRanges();
+    if(!ok)throw new Error('copy');
+   }finally{URL.revokeObjectURL(u)}
+  }
+ ];
+ for(const t of tries){
+  try{await t();toast('Đã sao chép ảnh ✓ Dán (Ctrl+V) vào Zalo hoặc tin nhắn');return}catch(e){}
+ }
+ toast('Không sao chép được ảnh. Hãy dùng nút Tải về.');
+}
+let lbL=[],lbI=0,lbU=null;
+function lbShow(){
+ const i=lbL[lbI];if(!i)return;
+ if(lbU)URL.revokeObjectURL(lbU);
+ lbU=URL.createObjectURL(i.blob);
+ const im=$('lbi');
+ im.onerror=()=>{const fr=new FileReader();fr.onload=()=>{im.onerror=null;im.src=fr.result};fr.readAsDataURL(i.blob)};
+ im.src=lbU;$('lbw').classList.remove('z');
+ $('lbn').textContent=i.name+'  ('+(lbI+1)+'/'+lbL.length+')';
+ $('lbl').hidden=$('lbr').hidden=lbL.length<2;
+}
+function openLB(l,ix){lbL=l;lbI=ix;$('lb').hidden=false;lbShow()}
+function closeLB(){$('lb').hidden=true;if(lbU){URL.revokeObjectURL(lbU);lbU=null}$('lbi').removeAttribute('src')}
+$('lbi').onclick=()=>$('lbw').classList.toggle('z');
+$('lbw').onclick=e=>{if(e.target===$('lbw'))closeLB()};
+$('lbx').onclick=closeLB;
+$('lbl').onclick=()=>{lbI=(lbI+lbL.length-1)%lbL.length;lbShow()};
+$('lbr').onclick=()=>{lbI=(lbI+1)%lbL.length;lbShow()};
+$('lbc').onclick=()=>copyImg(lbL[lbI]);
+$('lbd').onclick=()=>{const i=lbL[lbI];const a=document.createElement('a');a.href=URL.createObjectURL(i.blob);a.download=i.name;document.body.appendChild(a);a.click();a.remove()};
+document.addEventListener('keydown',e=>{
+ if($('lb').hidden)return;
+ if(e.key==='Escape')closeLB();
+ if(e.key==='ArrowLeft'&&lbL.length>1)$('lbl').click();
+ if(e.key==='ArrowRight'&&lbL.length>1)$('lbr').click();
+});
+async function small(i){
+ try{
+  const bm=await createImageBitmap(i.blob);const r=Math.min(1,1600/Math.max(bm.width,bm.height));
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*r);c.height=Math.round(bm.height*r);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);if(bm.close)bm.close();
+  return URL.createObjectURL(await new Promise(res=>c.toBlob(res,'image/jpeg',0.88)));
+ }catch(e){return URL.createObjectURL(i.blob)}
+}
+let pUrls=[],pTitle='',pExp=[];
+async function setDone(X,v){X.done=v;if(v)X.doneAt=Date.now();else delete X.doneAt;await tx('locs','readwrite',s=>s.put(X))}
+function showX(){$('xtx').textContent='Vừa xuất '+pExp.length+' địa điểm ra PDF. Nếu đã lưu xong, chuyển chúng vào “Đã xuất PDF” để lần sau không xuất lại?';$('xbar').hidden=false}
+$('xok').onclick=async()=>{const n=pExp.length;for(const X of pExp)await setDone(X,true);pExp=[];$('xbar').hidden=true;showDone=true;draw();toast('Đã chuyển '+n+' địa điểm vào “Đã xuất PDF”.')};
+$('xno').onclick=()=>{pExp=[];$('xbar').hidden=true};
+async function exportPDF(list,title){
+ const pa=$('pa');pa.innerHTML='';let any=false;const used=[];pExp=[];
+ toast('Đang chuẩn bị PDF…');
+ for(const X of list){
+  const ims=imgs.filter(i=>i.loc===X.id).sort((a,b)=>a.t-b.t);
+  if(!ims.length&&!X.phone&&!X.note)continue;
+  any=true;if(X.id!=='none')used.push(X);
+  const sec=document.createElement('section');sec.className='psec';
+  const h=document.createElement('h1');h.textContent=full(X);sec.appendChild(h);
+  const info=[];
+  if(X.phone)info.push('Số điện thoại: '+X.phone);
+  if(X.addr)info.push('Địa chỉ: '+X.addr);
+  if(X.note)info.push('Ghi chú: '+X.note);
+  if(hasLL(X))info.push('Vị trí: https://www.google.com/maps?q='+X.lat+','+X.lng);
+  info.forEach(t=>{const d=document.createElement('div');d.className='info';d.textContent=t;sec.appendChild(d)});
+  if(ims.length){
+   const g=document.createElement('div');g.className='pg';
+   for(const i of ims){
+    const u=await small(i);pUrls.push(u);
+    const f=document.createElement('figure');f.innerHTML='<img alt=""><figcaption></figcaption>';
+    f.querySelector('img').src=u;f.querySelector('figcaption').textContent=i.name;g.appendChild(f);
+   }
+   sec.appendChild(g);
+  }
+  pa.appendChild(sec);
+ }
+ if(!any){toast('Chưa có ảnh hay thông tin để xuất.');return}
+ await Promise.all([...pa.querySelectorAll('img')].map(im=>im.decode().catch(()=>{})));
+ pExp=used;
+ pTitle=document.title;document.title=title;
+ window.print();
+}
+window.addEventListener('afterprint',()=>{
+ if(pTitle){document.title=pTitle;pTitle=''}
+ $('pa').innerHTML='';pUrls.forEach(u=>URL.revokeObjectURL(u));pUrls=[];
+ if(pExp.length)showX();
+});
+$('pdf').onclick=()=>{const X=findL(cur);if(!X)return;exportPDF([X,...locs.filter(c=>c.parent===X.id&&!c.done)],full(X)+' - ảnh và thông tin')};
+$('pdfall').onclick=()=>exportPDF(order().filter(X=>X.id!=='none'&&!X.done),'Mục mới - ảnh và thông tin');
+// ===== Xuất sang Hồ sơ khách hàng (app khác) =====
+async function shrinkBlob(b){
+ const bm=await createImageBitmap(b);const r=Math.min(1,1400/Math.max(bm.width,bm.height));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bm.width*r));c.height=Math.max(1,Math.round(bm.height*r));
+ c.getContext('2d').drawImage(bm,0,0,c.width,c.height);if(bm.close)bm.close();
+ return c.toDataURL('image/jpeg',0.82);
+}
+$('expk').onclick=async()=>{
+ const st=$('st');st.textContent='Đang gom thông tin...';
+ const out=[];
+ for(const L of order()){
+  if(L.id==='none')continue;
+  const pics=imgs.filter(i=>i.loc===L.id).sort((a,b)=>a.t-b.t);
+  if(!L.phone&&!L.note&&!pics.length)continue;
+  const houses=[];for(const i of pics){try{houses.push(await shrinkBlob(i.blob))}catch(e){}}
+  out.push({name:L.note||L.name,phone:L.phone||'',addr:full(L),houses});
+ }
+ if(!out.length){st.textContent='Chưa có địa điểm nào có số điện thoại, ghi chú hoặc ảnh để xuất.';return}
+ const b=new Blob([JSON.stringify({app:'luu-anh',v:1,customers:out})],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='khach_hang.json';
+ document.body.appendChild(a);a.click();a.remove();
+ st.textContent='Đã xuất '+out.length+' khách ra file khach_hang.json (trong thư mục Downloads).';
+};
+load();
+</script>
+</body>
+</html>
