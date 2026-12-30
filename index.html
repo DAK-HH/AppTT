@@ -34,7 +34,7 @@ button:hover{opacity:.85}
 .it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .it button{padding:2px 7px;font-size:12px}
 #st{color:var(--mu);font-size:13px}
-.map{border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--card);margin-bottom:6px}
+.map{border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:var(--card);margin-bottom:6px;isolation:isolate}
 .pinwrap{background:none;border:0}
 .pin{font-size:26px;line-height:1;position:relative}
 .pin b{position:absolute;top:-6px;right:-10px;background:var(--ac);color:#fff;font:600 11px system-ui;border-radius:9px;padding:1px 5px}
@@ -44,7 +44,7 @@ button:hover{opacity:.85}
 @media(max-width:700px){body{flex-direction:column;height:auto}aside{width:100%;border:0}}
 
 .it .bt{overflow:visible;display:flex;gap:4px;flex:none}
-#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;flex-direction:column}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:5000;display:flex;flex-direction:column}
 #lb .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;color:#fff}
 #lb .bar span{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lb button{background:#ffffff22;color:#fff;border-color:#ffffff40}
@@ -54,9 +54,9 @@ button:hover{opacity:.85}
 #lbw.z #lbi{max-width:none;max-height:none;cursor:zoom-out}
 #lb .nv{position:fixed;top:50%;transform:translateY(-50%);font-size:28px;padding:8px 14px;z-index:2}
 #lb .nv.l{left:10px}#lb .nv.r{right:10px}
-#toastP{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15803d;color:#fff;padding:8px 18px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw;text-align:center}
+#toastP{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15803d;color:#fff;padding:8px 18px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:6000;max-width:90vw;text-align:center}
 #toastP.on{opacity:1}
-#pm{position:fixed;inset:0;background:#0008;z-index:45;display:grid;place-items:center}
+#pm{position:fixed;inset:0;background:#0008;z-index:4500;display:grid;place-items:center}
 .pmb{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px;width:min(520px,94vw);max-height:90vh;overflow:auto}
 .pmb h2{margin:0 0 8px;font-size:18px}
 .pmb label{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}
@@ -64,7 +64,7 @@ button:hover{opacity:.85}
 #pa{display:none}
 .loc.dh{color:var(--mu);font-size:13px;margin-top:8px;border-top:1px solid var(--bd);border-radius:0 0 8px 8px}
 #doneBar{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#xbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;background:var(--card);border:1px solid var(--ac);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px #0003;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw}
+#xbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:4000;background:var(--card);border:1px solid var(--ac);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px #0003;display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw}
 @page{margin:12mm}
 @media print{
  body>*:not(#pa){display:none!important}
